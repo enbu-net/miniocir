@@ -37,6 +37,7 @@ func (Plain) Handler(registry http.Handler) http.Handler { return registry }
 type config struct {
 	provider Provider
 	tls      bool
+	seed     uint64
 }
 
 // Option configures a Server.
@@ -47,6 +48,10 @@ func WithProvider(p Provider) Option { return func(c *config) { c.provider = p }
 
 // WithTLS serves HTTPS with a certificate that Client and Transport trust.
 func WithTLS() Option { return func(c *config) { c.tls = true } }
+
+// WithSeed seeds the random choices of Faults (probability and jitter), so a
+// test replays the same schedule. The default seed is zero.
+func WithSeed(seed uint64) Option { return func(c *config) { c.seed = seed } }
 
 // Server is a running registry.
 type Server struct {
@@ -66,7 +71,7 @@ func Run(opts ...Option) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{store: store, faults: &Faults{}}
+	s := &Server{store: store, faults: newFaults(cfg.seed)}
 	s.srv = httptest.NewUnstartedServer(s.faults.wrap(cfg.provider.Handler(registry)))
 	if cfg.tls {
 		s.srv.StartTLS()

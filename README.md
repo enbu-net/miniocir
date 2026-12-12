@@ -34,6 +34,39 @@ repo.Client = &auth.Client{
 srv.Faults().Add(miniocir.Fault{Status: http.StatusTooManyRequests, Times: 1})
 ```
 
+## Network conditions and faults
+
+Every fault that matches a request applies to it, so conditions stack: delays
+add up, the lowest bandwidth wins, and the first fault that drops or answers
+the request ends it. Random choices (probability, jitter) come from one source
+seeded by `WithSeed`, so a test replays the same schedule.
+
+```go
+srv := miniocir.RunT(t, miniocir.WithSeed(42))
+
+// A slow, jittery link: 80-120 ms per request, 1 MB/s for bodies.
+srv.Faults().Add(miniocir.Fault{Delay: 80 * time.Millisecond, Jitter: 40 * time.Millisecond, Bandwidth: 1 << 20})
+
+// 2% of requests lose their connection.
+srv.Faults().Add(miniocir.Fault{Probability: 0.02, Drop: true})
+
+// Manifest pushes are rate limited 10% of the time.
+srv.Faults().Add(miniocir.Fault{
+	Match:       func(r *http.Request) bool { return r.Method == http.MethodPut && strings.Contains(r.URL.Path, "/manifests/") },
+	Probability: 0.1,
+	Status:      http.StatusTooManyRequests,
+	Header:      http.Header{"Retry-After": {"1"}},
+})
+```
+
+| Field | Effect |
+| --- | --- |
+| `Match`, `Probability`, `Times` | Which requests are hit, how often, and how many times at most. |
+| `Delay`, `Jitter` | Latency: a fixed wait plus a random one below `Jitter`. |
+| `Bandwidth` | Request and response bodies move at this many bytes per second. |
+| `Drop` | The connection closes without an answer. |
+| `Status`, `Header`, `Body` | The request is answered with this instead of reaching the registry. |
+
 ## GHCR provider
 
 | Behavior | Fake |
