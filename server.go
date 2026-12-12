@@ -119,7 +119,9 @@ func (s *Server) Transport() http.RoundTripper {
 		out := r.Clone(r.Context())
 		out.URL.Scheme = target.Scheme
 		out.URL.Host = target.Host
-		out.Host = r.URL.Host
+		if out.Host == "" {
+			out.Host = r.URL.Host
+		}
 		resp, err := base.RoundTrip(out)
 		if resp != nil {
 			// Clients read the host of a challenge from the response's

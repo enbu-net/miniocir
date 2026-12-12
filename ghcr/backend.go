@@ -37,6 +37,10 @@ func (r *Registry) Handler(registry http.Handler) http.Handler {
 }
 
 func (b backend) PushManifest(ctx context.Context, repo string, contents []byte, mediaType string, params *oci.PushManifestParameters) (oci.Descriptor, error) {
+	// The lock spans the store write so the store and the versions see
+	// pushes and deletions in the same order.
+	b.r.mu.Lock()
+	defer b.r.mu.Unlock()
 	desc, err := b.Interface.PushManifest(ctx, repo, contents, mediaType, params)
 	if err != nil {
 		return desc, err
@@ -46,8 +50,6 @@ func (b backend) PushManifest(ctx context.Context, repo string, contents []byte,
 		tags = params.Tags
 	}
 	holder := principalOf(ctx)
-	b.r.mu.Lock()
-	defer b.r.mu.Unlock()
 	b.r.recordPush(holder, repo, desc, contents, tags)
 	return desc, nil
 }

@@ -25,8 +25,10 @@ const (
 	codeUnsupp   = "UNSUPPORTED"
 )
 
-// repoPattern finds the repository of an OCI distribution route.
-var repoPattern = regexp.MustCompile(`^/v2/(.+?)/(?:blobs|manifests|tags|referrers)/`)
+// repoPattern finds the repository of an OCI distribution route. It matches
+// the whole route, so a repository whose name holds "blobs" or "manifests"
+// is not mistaken for its parent.
+var repoPattern = regexp.MustCompile(`^/v2/(.+)/(?:blobs/uploads/[^/]*|blobs/[^/]+|manifests/[^/]+|tags/list|referrers/[^/]+)$`)
 
 type decision int
 
@@ -117,8 +119,10 @@ func (r *Registry) registryToken(req *http.Request) *pat {
 func (r *Registry) authorize(holder *pat, repo, action string) decision {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	p := r.livePackage(repo)
-	if action == actionPull && p != nil && p.visibility == Public {
+	// A deleted package keeps its roles: its blobs are still stored.
+	p := r.packages[repo]
+	live := p != nil && p.deleted == nil
+	if action == actionPull && live && p.visibility == Public {
 		return allowed
 	}
 	if holder == nil || holder.login == "" {
@@ -133,7 +137,7 @@ func (r *Registry) authorize(holder *pat, repo, action string) decision {
 	if !holder.canWrite() {
 		return denied
 	}
-	if p == nil {
+	if !live {
 		if r.mayCreate(holder.login, repo) {
 			return allowed
 		}
