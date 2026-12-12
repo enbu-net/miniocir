@@ -1,0 +1,91 @@
+version: "2"
+
+linters:
+  enable:
+    # Mistakes that compile.
+    - asasalint
+    - bidichk
+    - bodyclose
+    - copyloopvar
+    - durationcheck
+    - errorlint
+    - exhaustive
+    - forcetypeassert
+    - gocritic
+    - makezero
+    - nakedret
+    - nilerr
+    - nilnil
+    - noctx
+    - predeclared
+    - unconvert
+    - unparam
+    - wastedassign
+    - thelper
+    - paralleltest
+    - tparallel
+    # Security.
+    - gosec
+    - forbidigo
+    # Hard-coded strings.
+    - goconst
+    # Size and shape of a function.
+    - funlen
+    - gocognit
+    - nestif
+    # Housekeeping.
+    - errname
+    - intrange
+    - misspell
+    - modernize
+    - nolintlint
+    # Performance.
+    - perfsprint
+    - prealloc
+
+  settings:
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+        - shadow
+    exhaustive:
+      default-signifies-exhaustive: true
+    gocritic:
+      enabled-tags: [diagnostic, performance]
+      settings:
+        hugeParam:
+          sizeThreshold: 128
+        rangeValCopy:
+          sizeThreshold: 128
+    forbidigo:
+      forbid:
+        - pattern: '^(fmt\.Print.*|print|println)$'
+          msg: write to the caller's writer
+        - pattern: '^panic$'
+          msg: return an error
+        - pattern: '^http\.(DefaultClient|Get|Head|Post|PostForm)$'
+          msg: the default client never times out; build an http.Client with a Timeout
+    goconst:
+      min-len: 2
+      min-occurrences: 3
+      match-constant: true
+      ignore-string-values:
+        - '^[^a-zA-Z]*$'
+    funlen:
+      lines: 60
+      statements: -1
+      ignore-comments: true
+    gocognit:
+      min-complexity: 25
+    nestif:
+      min-complexity: 5
+    nakedret:
+      max-func-lines: 0
+    misspell:
+      locale: US
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
