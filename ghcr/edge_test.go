@@ -97,3 +97,27 @@ func pushIndex(t *testing.T, r *remote.Repository, tag string, manifests ...ocis
 		t.Fatal(err)
 	}
 }
+
+func TestRestorePackageWhoseIndexListsADeletedManifest(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	r := f.repo(t, "alice/app", alice, f.alice)
+	child, _ := mustPush(t, r, "child", []byte("c"))
+	pushIndex(t, r, "index", child)
+	vs := f.versions(t, appScope, f.alice)
+	indexPath := appScope + "/versions/" + itoa(vs[0].ID)
+	childPath := appScope + "/versions/" + itoa(vs[1].ID)
+	wantStatus(t, f.call(t, http.MethodDelete, childPath, f.alice, nil), http.StatusNoContent)
+	wantStatus(t, f.call(t, http.MethodDelete, appScope, f.alice, nil), http.StatusNoContent)
+
+	// The package comes back; the index waits for the manifest it lists.
+	wantStatus(t, f.call(t, http.MethodPost, appScope+"/restore", f.alice, nil), http.StatusNoContent)
+	if _, err := r.Resolve(t.Context(), "index"); err == nil {
+		t.Fatal("index restored without the manifest it lists")
+	}
+	wantStatus(t, f.call(t, http.MethodPost, childPath+"/restore", f.alice, nil), http.StatusNoContent)
+	wantStatus(t, f.call(t, http.MethodPost, indexPath+"/restore", f.alice, nil), http.StatusNoContent)
+	if _, err := r.Resolve(t.Context(), "index"); err != nil {
+		t.Fatalf("index after restoring both: %v", err)
+	}
+}

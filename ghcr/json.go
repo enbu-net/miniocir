@@ -23,6 +23,10 @@ func packageURL(p *pkg) string {
 	return apiURL + "/" + scopeSeg(p.owner) + "/" + p.owner.login + "/packages/" + packageType + "/" + url.PathEscape(p.name)
 }
 
+func packageHTMLURL(p *pkg) string {
+	return htmlURL + "/" + scopeSeg(p.owner) + "/" + p.owner.login + "/packages/" + packageType + "/package/" + url.PathEscape(p.name)
+}
+
 func packageJSON(p *pkg) map[string]any {
 	return map[string]any{
 		fieldID:         p.id,
@@ -32,7 +36,7 @@ func packageJSON(p *pkg) map[string]any {
 		"version_count": len(p.active()),
 		"visibility":    string(p.visibility),
 		"url":           packageURL(p),
-		"html_url":      htmlURL + "/" + scopeSeg(p.owner) + "/" + p.owner.login + "/packages/" + packageType + "/package/" + url.PathEscape(p.name),
+		"html_url":      packageHTMLURL(p),
 		"created_at":    p.created.UTC().Format(time.RFC3339),
 		"updated_at":    p.updated.UTC().Format(time.RFC3339),
 	}
@@ -47,7 +51,7 @@ func versionJSON(p *pkg, v *version) map[string]any {
 		fieldID:            v.id,
 		"name":             v.digest.String(),
 		"url":              packageURL(p) + "/versions/" + strconv.FormatInt(v.id, 10),
-		"package_html_url": packageJSON(p)["html_url"],
+		"package_html_url": packageHTMLURL(p),
 		"created_at":       v.created.UTC().Format(time.RFC3339),
 		"updated_at":       v.updated.UTC().Format(time.RFC3339),
 		"metadata": map[string]any{

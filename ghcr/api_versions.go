@@ -133,20 +133,18 @@ func (r *Registry) restorePackage(c *call) {
 	if !r.mayAdmin(c, WritePackages) {
 		return
 	}
-	if err := r.republishAll(c.req.Context(), c.pkg); err != nil {
-		writeAPIError(c.w, http.StatusInternalServerError, err.Error())
-		return
-	}
+	r.republishAll(c.req.Context(), c.pkg)
 	c.pkg.deleted = nil
 	c.w.WriteHeader(http.StatusNoContent)
 }
 
 // republishAll puts back every version deleted with p. An index needs the
 // manifests it lists, which may be newer versions, so it retries what failed
-// while anything else succeeds. If some version still fails, it deletes the
-// ones it put back again, leaving the package as it was.
-func (r *Registry) republishAll(ctx context.Context, p *pkg) error {
-	var pending, done []*version
+// while anything else succeeds. A version that still cannot go back (it lists
+// a manifest deleted on its own) stays deleted as if deleted on its own, so
+// it can be restored after what it lists.
+func (r *Registry) republishAll(ctx context.Context, p *pkg) {
+	var pending []*version
 	for _, v := range p.versions {
 		if v.withPackage {
 			pending = append(pending, v)
@@ -154,23 +152,19 @@ func (r *Registry) republishAll(ctx context.Context, p *pkg) error {
 	}
 	for len(pending) > 0 {
 		var failed []*version
-		var last error
 		for _, v := range pending {
-			if err := r.republish(ctx, p, v); err != nil {
-				failed, last = append(failed, v), err
-				continue
+			if r.republish(ctx, p, v) != nil {
+				failed = append(failed, v)
 			}
-			done = append(done, v)
 		}
 		if len(failed) == len(pending) {
-			for _, v := range slices.Backward(done) {
-				r.unpublish(ctx, p.repo(), v, true)
+			for _, v := range failed {
+				v.withPackage = false
 			}
-			return last
+			return
 		}
 		pending = failed
 	}
-	return nil
 }
 
 // unpublish removes v's tags and manifest from the registry. Its blobs stay.
