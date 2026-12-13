@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/docker/oci"
+	"github.com/docker/oci/ocimem"
 	"github.com/enbu-net/miniocir"
 	"github.com/opencontainers/go-digest"
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
@@ -83,5 +84,14 @@ func TestFaultTimes(t *testing.T) {
 	}
 	if got[0] != 503 || got[1] != 503 || got[2] != 200 {
 		t.Fatalf("statuses = %v", got)
+	}
+}
+
+func TestWithStore(t *testing.T) {
+	t.Parallel()
+	store := ocimem.NewWithConfig(&ocimem.Config{ImmutableTags: true})
+	s := miniocir.RunT(t, miniocir.WithStore(store))
+	if s.Store() != store {
+		t.Fatal("Store is not the store given")
 	}
 }

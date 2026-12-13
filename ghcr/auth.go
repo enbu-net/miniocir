@@ -28,7 +28,11 @@ const (
 // repoPattern finds the repository of an OCI distribution route. It matches
 // the whole route, so a repository whose name holds "blobs" or "manifests"
 // is not mistaken for its parent.
-var repoPattern = regexp.MustCompile(`^/v2/(.+)/(?:blobs/uploads/[^/]*|blobs/[^/]+|manifests/[^/]+|tags/list|referrers/[^/]+)$`)
+var repoPattern = regexp.MustCompile(`^/v2/(.+)/(blobs/uploads/[^/]*|blobs/[^/]+|manifests/[^/]+|tags/list|referrers/[^/]+)$`)
+
+// referrersRoute starts the route of the Referrers API, which GHCR does not
+// serve: clients fall back to the referrers tag schema on its 404.
+const referrersRoute = "referrers/"
 
 type decision int
 
@@ -86,6 +90,10 @@ func (r *Registry) guard(next http.Handler) http.Handler {
 			return
 		}
 		repo := m[1]
+		if strings.HasPrefix(m[2], referrersRoute) {
+			writeOCIError(w, http.StatusNotFound, codeUnsupp, "the referrers API is not supported")
+			return
+		}
 		if req.Method == http.MethodDelete {
 			writeOCIError(w, http.StatusMethodNotAllowed, codeUnsupp, "delete package versions through the GitHub Packages API")
 			return
@@ -129,7 +137,9 @@ func (r *Registry) authorize(holder *pat, repo, action string) decision {
 		return unauthenticated
 	}
 	if action == actionPull {
-		if !holder.canRead() || (p != nil && r.role(holder.login, p) < Read) {
+		// Before its first manifest a package does not exist, but blobs
+		// uploaded for it do: only those who may create it read them.
+		if !holder.canRead() || (p == nil && !r.mayCreate(holder.login, repo)) || (p != nil && r.role(holder.login, p) < Read) {
 			return denied
 		}
 		return allowed

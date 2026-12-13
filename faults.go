@@ -13,7 +13,8 @@ import (
 // bandwidth wins, and the first fault that drops or answers the request ends
 // it. So a slow, jittery link and an occasional outage can be set apart.
 type Fault struct {
-	// Match picks the requests. Nil matches every request.
+	// Match picks the requests. Nil matches every request. It runs while
+	// the faults are locked, so it must not call Faults methods.
 	Match func(*http.Request) bool
 	// Probability is the chance that a matching request is hit. Zero, or one
 	// and above, hits every matching request.

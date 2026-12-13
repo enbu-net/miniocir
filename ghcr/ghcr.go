@@ -32,7 +32,7 @@ var (
 )
 
 // Registry is the state of the fake: accounts, tokens and packages. Pass it to
-// miniocir.WithProvider.
+// miniocir.WithProvider of one Server; it serves the store of that Server.
 type Registry struct {
 	mu       sync.Mutex
 	now      func() time.Time
@@ -71,18 +71,24 @@ func (r *Registry) id() int64 {
 	return r.nextID
 }
 
-// AddUser creates a user account.
+// AddUser creates a user account. A login that exists already is left as
+// it is.
 func (r *Registry) AddUser(login string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.accounts[login] = &account{id: r.id(), login: login, kind: ownerUser}
+	if _, ok := r.accounts[login]; !ok {
+		r.accounts[login] = &account{id: r.id(), login: login, kind: ownerUser}
+	}
 }
 
-// AddOrg creates an organization.
+// AddOrg creates an organization. A login that exists already is left as it
+// is.
 func (r *Registry) AddOrg(login string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.accounts[login] = &account{id: r.id(), login: login, kind: ownerOrg, members: map[string]OrgRole{}}
+	if _, ok := r.accounts[login]; !ok {
+		r.accounts[login] = &account{id: r.id(), login: login, kind: ownerOrg, members: map[string]OrgRole{}}
+	}
 }
 
 // AddMember makes user a member or owner of org.

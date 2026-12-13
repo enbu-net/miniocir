@@ -36,6 +36,7 @@ func (Plain) Handler(registry http.Handler) http.Handler { return registry }
 
 type config struct {
 	provider Provider
+	store    oci.Interface
 	tls      bool
 	seed     uint64
 }
@@ -45,6 +46,10 @@ type Option func(*config)
 
 // WithProvider makes the server behave like p. The default is Plain.
 func WithProvider(p Provider) Option { return func(c *config) { c.provider = p } }
+
+// WithStore serves store instead of a fresh in-memory one, such as an
+// ocimem registry with other settings or an ocilayout directory.
+func WithStore(store oci.Interface) Option { return func(c *config) { c.store = store } }
 
 // WithTLS serves HTTPS with a certificate that Client and Transport trust.
 func WithTLS() Option { return func(c *config) { c.tls = true } }
@@ -56,22 +61,21 @@ func WithSeed(seed uint64) Option { return func(c *config) { c.seed = seed } }
 // Server is a running registry.
 type Server struct {
 	srv    *httptest.Server
-	store  *ocimem.Registry
+	store  oci.Interface
 	faults *Faults
 }
 
 // Run starts a registry on a loopback port. Close it when done.
 func Run(opts ...Option) (*Server, error) {
-	cfg := config{provider: Plain{}}
+	cfg := config{provider: Plain{}, store: ocimem.New()}
 	for _, o := range opts {
 		o(&cfg)
 	}
-	store := ocimem.New()
-	registry, err := ociserver.New(cfg.provider.Backend(store), nil)
+	registry, err := ociserver.New(cfg.provider.Backend(cfg.store), nil)
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{store: store, faults: newFaults(cfg.seed)}
+	s := &Server{store: cfg.store, faults: newFaults(cfg.seed)}
 	s.srv = httptest.NewUnstartedServer(s.faults.wrap(cfg.provider.Handler(registry)))
 	if cfg.tls {
 		s.srv.StartTLS()

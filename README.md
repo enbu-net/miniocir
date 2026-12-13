@@ -13,6 +13,7 @@ miniocir adds two extension points on top:
   wraps the content store (to record state as content arrives) and the HTTP
   handler (to authenticate, authorize and serve the service's own APIs).
   `miniocir.Plain` is an open registry; `ghcr` is GitHub's container registry.
+- **Stores**: `WithStore` serves another `oci.Interface`, such as `ocimem` with other settings or an `ocilayout` directory.
 - **Faults** inject delays and error responses into any request, for rate
   limits, outages and slow networks.
 
@@ -77,7 +78,8 @@ srv.Faults().Add(miniocir.Fault{
 | Visibility | Packages start private. `SetVisibility(repo, Public)` lets anyone pull without a token. |
 | Package versions | Each pushed manifest becomes a version (newest first in the API). A tag pushed again moves to the new version; the old one stays, untagged. |
 | Deletion | OCI `DELETE` answers `405 UNSUPPORTED`. Versions and packages are deleted through the Packages API; the last version of a package cannot be deleted on its own (`400`). |
-| Blobs | Deleting a version removes its manifest and tags. Its blobs stay fetchable. |
+| Blobs | Deleting a version removes its manifest and tags. Its blobs stay fetchable. Blobs uploaded before a package's first manifest are readable only by those who may create it. |
+| Referrers | The Referrers API answers `404`, so clients fall back to the referrers tag schema. |
 | Restore | Deleted versions and packages restore within 30 days (`WithClock` to move time). Tags another version took meanwhile stay where they are. |
 | Mounts | A cross-repository mount needs pull access to the source; otherwise the registry asks for an upload, as the distribution spec says. |
 | API | `/users/{u}`, `/orgs/{o}`, `/user`, and under each of `/users/{u}`, `/orgs/{o}`, `/user`: `packages/container/{name}` (GET, DELETE, `restore`), `versions` (paging with `per_page`, `page`, `state` and a `Link` header), `versions/{id}` (GET, DELETE, `restore`). |

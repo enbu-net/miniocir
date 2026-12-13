@@ -121,3 +121,50 @@ func TestRestorePackageWhoseIndexListsADeletedManifest(t *testing.T) {
 		t.Fatalf("index after restoring both: %v", err)
 	}
 }
+
+func TestReferrersAPIIsNotServed(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	m, _ := mustPush(t, f.repo(t, "alice/app", alice, f.alice), "v1", []byte("one"))
+	if err := f.reg.SetVisibility("alice/app", ghcr.Public); err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://"+host+"/v2/alice/app/referrers/"+m.Digest.String(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := f.srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("referrers: %s", resp.Status)
+	}
+}
+
+func TestAddUserKeepsAnExistingAccount(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	f.reg.AddUser(alice)
+	f.reg.AddOrg(alice)
+	mustPush(t, f.repo(t, "alice/app", alice, f.alice), "v1", []byte("one"))
+	var acct struct{ Type string }
+	wantStatus(t, f.call(t, http.MethodGet, "/users/alice", "", &acct), http.StatusOK)
+	if acct.Type != "User" {
+		t.Fatalf("type = %q", acct.Type)
+	}
+}
+
+func TestBlobsBeforeTheFirstManifestStayPrivate(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	payload := []byte("draft")
+	desc := ocispec.Descriptor{MediaType: "application/octet-stream", Digest: digest.FromBytes(payload), Size: int64(len(payload))}
+	if err := f.repo(t, "alice/draft", alice, f.alice).Push(t.Context(), desc, bytes.NewReader(payload)); err != nil {
+		t.Fatal(err)
+	}
+	r := f.repo(t, "alice/draft", bob, mustToken(t, f.reg, bob, ghcr.ReadPackages))
+	_, err := content.FetchAll(t.Context(), r.Blobs(), desc)
+	wantCode(t, err, http.StatusForbidden)
+}
