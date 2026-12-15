@@ -108,7 +108,12 @@ func (r *Registry) guard(next http.Handler) http.Handler {
 		case denied:
 			writeOCIError(w, http.StatusForbidden, codeDenied, "permission denied for "+repo)
 		default:
-			next.ServeHTTP(w, req.WithContext(context.WithValue(req.Context(), principalKey{}, holder)))
+			req = req.WithContext(context.WithValue(req.Context(), principalKey{}, holder))
+			if action == actionPull && strings.HasPrefix(m[2], "manifests/") {
+				serveManifest(next, w, req)
+				return
+			}
+			next.ServeHTTP(w, req)
 		}
 	})
 }
@@ -130,10 +135,15 @@ func (r *Registry) authorize(holder *pat, repo, action string) decision {
 	// A deleted package keeps its roles: its blobs are still stored.
 	p := r.packages[repo]
 	live := p != nil && p.deleted == nil
+	if holder == nil {
+		return unauthenticated
+	}
+	// Public pulls still need a registry bearer, which /token can issue
+	// without a personal access token.
 	if action == actionPull && live && p.visibility == Public {
 		return allowed
 	}
-	if holder == nil || holder.login == "" {
+	if holder.login == "" {
 		return unauthenticated
 	}
 	if action == actionPull {
