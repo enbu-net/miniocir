@@ -1,0 +1,14 @@
+{
+  "package": "homebrew/brew",
+  "package_url": "https://github.com/Homebrew/brew/pkgs/container/brew/",
+  "manifest": "sha256:a8e20069ae79f49079240aee3fa731b42ef4f866b6a2877d469f64c9a505c18d",
+  "observed_at": "2026-12-15T17:06:19Z",
+  "responses": [
+    {"case": "challenge", "status": 401, "media_type": "application/json", "challenge": "Bearer realm=\"https://ghcr.io/token\",service=\"ghcr.io\",scope=\"repository:homebrew/brew:pull\"", "error_code": "UNAUTHORIZED"},
+    {"case": "token", "status": 200, "media_type": "application/json", "token_present": true},
+    {"case": "get-index", "status": 200, "media_type": "application/vnd.oci.image.index.v1+json", "digest_matches": true},
+    {"case": "head-index", "status": 200, "media_type": "application/vnd.oci.image.index.v1+json", "digest_matches": true, "head_matches_get": true, "head_empty": true},
+    {"case": "get-rejected-index", "status": 404, "media_type": "application/json", "error_code": "MANIFEST_UNKNOWN", "index_diagnostic": true},
+    {"case": "head-rejected-index", "status": 404, "media_type": "application/json", "head_empty": true}
+  ]
+}

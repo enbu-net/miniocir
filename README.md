@@ -89,6 +89,9 @@ The public Bearer flow and OCI index mismatch were checked with read-only
 requests to GHCR. REST version ordering and how deletion affects hosted blob
 retention are emulator assumptions, not guarantees about GHCR.
 
+See the [recorded GHCR public read contract](ghcr/testdata/README.md) for
+its offline replay and the explicit opt-in live recheck.
+
 ## Development
 
 ```bash
