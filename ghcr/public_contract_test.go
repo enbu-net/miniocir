@@ -157,7 +157,8 @@ func (p *contractProbe) observe(t *testing.T) []contractResponse {
 		{"get-rejected-index", http.MethodGet, oci.MediaTypeDockerManifest},
 		{"head-rejected-index", http.MethodHead, oci.MediaTypeDockerManifest},
 	}
-	got := []contractResponse{challenge, token}
+	got := make([]contractResponse, 0, 2+len(calls))
+	got = append(got, challenge, token)
 	var length int64
 	for _, call := range calls {
 		observation, payload, contentLength := p.get(t, call, manifestPath)
