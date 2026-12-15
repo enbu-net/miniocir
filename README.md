@@ -75,7 +75,8 @@ srv.Faults().Add(miniocir.Fault{
 | Authentication | `/token` turns a personal access token (basic auth password) into a registry token; no token gives `401` with a `Bearer` challenge naming `service="ghcr.io"` and the scope. |
 | Token scopes | `read:packages` pulls, `write:packages` pushes (and pulls), `delete:packages` deletes through the API. |
 | Roles | The user who owns a namespace, and owners of an organization, administer its packages. An organization member who creates a package administers it. Others need `Grant(repo, user, Read/Write/Admin)`. |
-| Visibility | Packages start private. `SetVisibility(repo, Public)` lets anyone pull without a token. |
+| Visibility | Packages start private. `SetVisibility(repo, Public)` lets clients exchange the Bearer challenge for an anonymous registry token without a PAT. Packages REST still requires its own authentication. |
+| Manifest reads | A stored OCI index that is excluded by the request's `Accept` yields `404 MANIFEST_UNKNOWN`, matching an observed GHCR response. Other responses come from the OCI server. |
 | Package versions | Each pushed manifest becomes a version (newest first in the API). A tag pushed again moves to the new version; the old one stays, untagged. |
 | Deletion | OCI `DELETE` answers `405 UNSUPPORTED`. Versions and packages are deleted through the Packages API; the last version of a package cannot be deleted on its own (`400`). |
 | Blobs | Deleting a version removes its manifest and tags. Its blobs stay fetchable. Blobs uploaded before a package's first manifest are readable only by those who may create it. |
@@ -84,8 +85,9 @@ srv.Faults().Add(miniocir.Fault{
 | Mounts | A cross-repository mount needs pull access to the source; otherwise the registry asks for an upload, as the distribution spec says. |
 | API | `/users/{u}`, `/orgs/{o}`, `/user`, and under each of `/users/{u}`, `/orgs/{o}`, `/user`: `packages/container/{name}` (GET, DELETE, `restore`), `versions` (paging with `per_page`, `page`, `state` and a `Link` header), `versions/{id}` (GET, DELETE, `restore`). |
 
-Some of these are what GitHub documents; the rest are assumptions to check
-against a real ghcr.io and correct here.
+The public Bearer flow and OCI index mismatch were checked with read-only
+requests to GHCR. REST version ordering and how deletion affects hosted blob
+retention are emulator assumptions, not guarantees about GHCR.
 
 ## Development
 
